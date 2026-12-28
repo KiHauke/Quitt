@@ -1,5 +1,7 @@
 # Quitt
 
+**[App öffnen](https://kihauke.github.io/Quitt/)**
+
 Zeigt auf einen Blick, wer dir Geld schuldet (Forderungen) und wem du Geld schuldest (Verbindlichkeiten).
 
 - Summen der offenen Forderungen und Verbindlichkeiten, antippen filtert die Liste
@@ -10,10 +12,10 @@ Zeigt auf einen Blick, wer dir Geld schuldet (Forderungen) und wem du Geld schul
 
 ## Veröffentlichen mit GitHub Pages
 
-1. Auf GitHub ein neues Repository anlegen, zum Beispiel `quitt`.
+1. Auf GitHub ein neues Repository anlegen, zum Beispiel `Quitt`.
 2. **Add file → Upload files** wählen, den gesamten Inhalt dieses Ordners hineinziehen und mit **Commit changes** bestätigen. `index.html` muss auf der obersten Ebene liegen.
 3. Unter **Settings → Pages** bei *Source* „Deploy from a branch“ wählen, dann `main` und `/ (root)`, und speichern.
-4. Nach kurzer Zeit läuft die App unter `https://<dein-name>.github.io/quitt/`.
+4. Nach kurzer Zeit läuft die App unter `https://<dein-name>.github.io/Quitt/`. Groß- und Kleinschreibung zählt.
 
 Im kostenlosen GitHub-Tarif braucht Pages ein öffentliches Repository. Öffentlich ist dann nur der Programmcode. Deine Einträge und Belege landen nie im Repository.
 
