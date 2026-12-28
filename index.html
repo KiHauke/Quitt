@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Die App darf nur mit sich selbst sprechen. Belege und Beträge verlassen das Gerät nicht. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Quitt – Forderungen und Verbindlichkeiten</title>
+<meta name="description" content="Auf einen Blick sehen, wer dir Geld schuldet und wem du Geld schuldest.">
+<meta name="theme-color" content="#f1f2f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Quitt">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<svg hidden>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11-8.4 8.4a5.4 5.4 0 0 1-7.6-7.6l8.7-8.7a3.6 3.6 0 0 1 5.1 5.1l-8.7 8.7a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.7 4.7L19 7.5"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9h8M8 12h8M8 15h5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/></symbol>
+</svg>
+
+<header class="bar">
+  <h1>Quitt</h1>
+  <button class="rund" id="btn-daten" aria-label="Daten sichern und laden"><svg><use href="#i-more"/></svg></button>
+</header>
+
+<main>
+  <section class="summen" aria-label="Offene Summen">
+    <button class="summe" data-filter="forderung" aria-pressed="false">
+      <span class="summe-titel">Offene<br>Forderungen</span>
+      <strong class="summe-betrag plus" id="sum-forderung"></strong>
+      <span class="summe-info" id="info-forderung"></span>
+    </button>
+    <button class="summe" data-filter="verbindlichkeit" aria-pressed="false">
+      <span class="summe-titel">Offene<br>Verbindlichkeiten</span>
+      <strong class="summe-betrag minus" id="sum-verbindlichkeit"></strong>
+      <span class="summe-info" id="info-verbindlichkeit"></span>
+    </button>
+  </section>
+  <p class="saldo" id="saldo"></p>
+
+  <div class="segment" id="ansicht" role="group" aria-label="Ansicht">
+    <button data-ansicht="offen" aria-pressed="true">Offen</button>
+    <button data-ansicht="archiv" aria-pressed="false">Archiv</button>
+  </div>
+
+  <div id="liste"></div>
+</main>
+
+<div class="unten">
+  <button class="neu" id="btn-neu"><svg><use href="#i-plus"/></svg>Neuer Eintrag</button>
+</div>
+
+<div class="toast" id="toast" role="status" hidden>
+  <span id="toast-text"></span><button id="toast-aktion"></button>
+</div>
+
+<!-- Eintrag anlegen und bearbeiten -->
+<dialog class="blatt" id="dlg-form" aria-labelledby="form-titel">
+  <div class="schleier"></div>
+  <form class="panel" id="form" novalidate autocomplete="off">
+    <header class="griff">
+      <button type="button" class="text" data-zu>Abbrechen</button>
+      <h2 id="form-titel">Neuer Eintrag</h2>
+      <button type="submit" class="speichern"><svg><use href="#i-check"/></svg>Speichern</button>
+    </header>
+    <div class="inhalt">
+      <div class="segment" role="group" aria-label="Wer schuldet wem?">
+        <button type="button" data-richtung="forderung">Ich bekomme Geld</button>
+        <button type="button" data-richtung="verbindlichkeit">Ich schulde Geld</button>
+      </div>
+
+      <label class="betragfeld">
+        <span class="nur-vorlesen">Betrag in Euro</span>
+        <span class="vorzeichen" id="vorzeichen" aria-hidden="true">+</span>
+        <input id="f-betrag" inputmode="decimal" placeholder="0,00" maxlength="12" aria-describedby="fehler-betrag">
+        <span aria-hidden="true">€</span>
+      </label>
+      <p class="fehler mittig" id="fehler-betrag" hidden></p>
+
+      <button type="button" class="scan" id="btn-scan">
+        <svg><use href="#i-scan"/></svg>
+        <span><b>Beleg scannen</b><small>Foto, Bild oder PDF. Betrag, Datum und Händler werden ausgefüllt.</small></span>
+      </button>
+      <div class="belegkarte" id="belegkarte" hidden>
+        <button type="button" class="vorschau" id="beleg-ansehen" aria-label="Beleg ansehen"><img alt=""></button>
+        <div><b id="beleg-status" role="status"></b><small id="beleg-hinweis"></small>
+          <progress id="beleg-fortschritt" max="1" value="0" aria-label="Beleg wird gelesen"></progress></div>
+        <button type="button" class="text" id="beleg-weg">Entfernen</button>
+      </div>
+      <input type="file" id="f-datei" accept="image/*,application/pdf" hidden>
+
+      <div class="felder">
+        <label>Gegenstand<input id="f-gegenstand" maxlength="80" placeholder="Wofür?" enterkeyhint="next" aria-describedby="fehler-gegenstand"></label>
+        <p class="fehler" id="fehler-gegenstand" hidden></p>
+        <label>Name<input id="f-name" maxlength="60" placeholder="Person oder Firma" list="namen" enterkeyhint="next" aria-describedby="fehler-name"></label>
+        <p class="fehler" id="fehler-name" hidden></p>
+        <label>Datum<input id="f-datum" type="date"></label>
+        <label class="hoch">Notiz<textarea id="f-notiz" rows="2" maxlength="1000" placeholder="Optional"></textarea></label>
+      </div>
+      <datalist id="namen"></datalist>
+    </div>
+  </form>
+</dialog>
+
+<!-- Details -->
+<dialog class="blatt" id="dlg-detail" aria-labelledby="d-gegenstand">
+  <div class="schleier"></div>
+  <div class="panel">
+    <header class="griff">
+      <button class="text" data-zu>Schließen</button>
+      <button class="text" id="d-bearbeiten">Bearbeiten</button>
+    </header>
+    <div class="inhalt">
+      <div class="d-kopf">
+        <p class="d-betrag" id="d-betrag"></p>
+        <h2 id="d-gegenstand"></h2>
+        <p id="d-satz"></p>
+      </div>
+      <button class="d-beleg" id="d-beleg" hidden><img alt="Beleg"><span>Beleg öffnen</span></button>
+      <dl class="felder" id="d-felder"></dl>
+      <button class="gross" id="d-begleichen"></button>
+      <button class="gross leise" id="d-loeschen">Eintrag löschen</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Sicherung -->
+<dialog class="blatt" id="dlg-daten" aria-labelledby="daten-titel">
+  <div class="schleier"></div>
+  <div class="panel">
+    <header class="griff"><button class="text" data-zu>Schließen</button><h2 id="daten-titel">Deine Daten</h2><span></span></header>
+    <div class="inhalt">
+      <p>Einträge und Belege liegen nur in diesem Browser auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Speichere deshalb ab und zu eine Sicherung.</p>
+      <button class="gross" id="btn-export">Sicherung speichern</button>
+      <button class="gross leise neutral" id="btn-import">Sicherung laden</button>
+      <p class="klein">Beim Laden kommen die Einträge aus der Datei dazu. Gleiche Einträge werden mit dem Stand aus der Datei überschrieben.</p>
+      <p class="fehler" id="daten-fehler" role="alert" hidden></p>
+      <input type="file" id="f-import" accept="application/json,.json" hidden>
+    </div>
+  </div>
+</dialog>
+
+<!-- Beleg in voller Größe -->
+<dialog class="betrachter" id="dlg-beleg" aria-label="Beleg">
+  <header><button data-schliessen>Fertig</button><a id="beleg-sichern">Datei sichern</a></header>
+  <div id="beleg-seiten"></div>
+</dialog>
+
+<noscript>Quitt braucht JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
