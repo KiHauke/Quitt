@@ -3,7 +3,7 @@
 // "abos" enthält die Abonnements.
 // Eintrag: { id, richtung, gegenstand, name, cent, datum, notiz, erstellt, beglichen, hatBeleg }
 // Beleg:   { id, name, typ, datei: Blob, bild: Blob }
-// Abo:     { id, name, cent, rhythmus: 'monat' | 'jahr', abbuchung: 'JJJJ-MM-TT' | null, notiz, erstellt }
+// Abo:     { id, name, cent, rhythmus: 'monat' | 'jahr' | 'tage', tage: Zahl | null, abbuchung: 'JJJJ-MM-TT' | null, notiz, erstellt }
 const LAGER = { eintraege: 'id', belege: 'id', abos: 'id' };
 let verbindung;
 let blockiert = () => {};

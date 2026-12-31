@@ -174,6 +174,8 @@ progress::-moz-progress-bar { background: var(--text); }
 .felder input, .felder textarea { width: 100%; min-width: 0; min-height: 3.0625rem; border: 0; background: none; outline: 0; padding: 0; font-size: 1rem; color: var(--text); border-radius: 0; text-align: left; }
 .felder input[type=date] { appearance: none; -webkit-appearance: none; display: flex; align-items: center; }
 .felder ::-webkit-date-and-time-value { text-align: left; }
+.felder .mit-einheit { display: flex; align-items: center; color: var(--text); font-size: 1rem; }
+.felder .mit-einheit input { width: 3.5ch; font-variant-numeric: tabular-nums; }
 .felder textarea { padding: .8rem 0; resize: none; field-sizing: content; }
 .felder .hoch { align-items: start; line-height: 3.125rem; }
 .felder .hoch textarea { line-height: 1.4; }
@@ -206,6 +208,8 @@ progress::-moz-progress-bar { background: var(--text); }
 #beleg-seiten { flex: 1; overflow: auto; padding: 0 .5rem calc(env(safe-area-inset-bottom) + 1rem); text-align: center; }
 #beleg-seiten > * { max-width: min(100%, 52rem); height: auto; display: block; margin: 0 auto .75rem; border-radius: .375rem; }
 
+/* Auf sehr schmalen Handys braucht die Kopfzeile den Platz für die Knöpfe */
+@media (max-width: 22rem) { .griff:has(.speichern) h2 { visibility: hidden; width: 0; white-space: nowrap; } }
 @media (min-width: 44rem) {
   .panel { bottom: 1.5rem; border-radius: 1.5rem; max-height: calc(100% - 3rem); }
   .panel::after { display: none; }

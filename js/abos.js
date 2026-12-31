@@ -25,13 +25,13 @@ function zeichne() {
 
   const liste = $('abo-liste');
   liste.replaceChildren();
-  for (const [rhythmus, titel, einheit] of [['monat', 'Monatlich', 'im Monat'], ['jahr', 'Jährlich', 'im Jahr']]) {
+  for (const [rhythmus, titel, einheit] of [['monat', 'Monatlich', 'im Monat'], ['tage', 'Nach Tagen', 'im Monat'], ['jahr', 'Jährlich', 'im Jahr']]) {
     const teil = mitTermin.filter((x) => x.abo.rhythmus === rhythmus)
       .sort((a, b) => (a.termin ?? '9').localeCompare(b.termin ?? '9') || a.abo.name.localeCompare(b.abo.name, 'de'));
     if (!teil.length) continue;
-    const summe = teil.reduce((s, x) => s + x.abo.cent, 0);
+    const summe = kosten(teil.map((x) => x.abo))[rhythmus === 'jahr' ? 'jahr' : 'monat'];
     liste.append(
-      el('h2', { klasse: 'monat gruppe' }, titel, el('span', { textContent: `${geld(summe)} ${einheit}` })),
+      el('h2', { klasse: 'monat gruppe' }, titel, el('span', { textContent: `${rhythmus === 'tage' ? 'etwa ' : ''}${geld(summe)} ${einheit}` })),
       el('ul', { klasse: 'eintraege' }, ...teil.map(zeile)));
   }
   if (!abos.length) {
@@ -44,8 +44,9 @@ const wann = (termin) => (termin === heute() ? 'heute' : `am ${datumKurz(termin)
 
 function zeile({ abo, termin }) {
   const info = [
+    abo.rhythmus === 'tage' ? (abo.tage === 1 ? 'Jeden Tag' : `Alle ${abo.tage} Tage`) : null,
     termin ? `Abbuchung ${wann(termin)}` : null,
-    abo.rhythmus === 'jahr' ? `${geld(Math.round(abo.cent / 12))}/Monat` : null,
+    abo.rhythmus === 'monat' ? null : `${geld(kosten([abo]).monat)}/Monat`,
   ].filter(Boolean).join(' · ');
   return el('li', { klasse: 'eintrag' },
     el('button', { klasse: 'zeile', onclick: () => oeffne(abo) },
@@ -55,7 +56,7 @@ function zeile({ abo, termin }) {
 
 /* ---------- Anlegen und bearbeiten ---------- */
 
-const f = { betrag: $('a-betrag'), name: $('a-name'), abbuchung: $('a-abbuchung'), notiz: $('a-notiz') };
+const f = { betrag: $('a-betrag'), name: $('a-name'), tage: $('a-tage'), abbuchung: $('a-abbuchung'), notiz: $('a-notiz') };
 let form = {};
 
 const blatt = new Blatt($('dlg-abo'), {
@@ -74,16 +75,19 @@ function oeffne(abo) {
   $('abo-loeschen').hidden = !abo;
   f.betrag.value = abo ? centAlsEingabe(abo.cent) : '';
   f.name.value = abo?.name ?? '';
+  f.tage.value = abo?.tage ?? 28;
   f.abbuchung.value = abo?.abbuchung ?? '';
   f.notiz.value = abo?.notiz ?? '';
   setzeRhythmus(abo?.rhythmus ?? 'monat');
   betragBreite(f.betrag);
-  feldFehler(f.betrag, ''); feldFehler(f.name, '');
+  feldFehler(f.betrag, ''); feldFehler(f.name, ''); feldFehler(f.tage, '');
   blatt.oeffne();
 }
 
 function setzeRhythmus(r) {
   form.rhythmus = r;
+  $('zeile-tage').hidden = r !== 'tage';
+  if (r !== 'tage') feldFehler(f.tage, '');
   document.querySelectorAll('[data-rhythmus]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.rhythmus === r));
 }
 document.querySelectorAll('[data-rhythmus]').forEach((b) => { b.onclick = () => { form.geaendert = true; setzeRhythmus(b.dataset.rhythmus); }; });
@@ -96,6 +100,8 @@ for (const feld of Object.values(f)) {
   });
 }
 
+const gueltigeTage = (t) => (/^\d{1,3}$/.test(t) && Number(t) > 0 ? Number(t) : null);
+
 $('abo-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (form.speichert) return;
@@ -103,11 +109,15 @@ $('abo-form').addEventListener('submit', async (ev) => {
   const name = f.name.value.trim();
   feldFehler(f.betrag, cent ? '' : betragFehler(f.betrag.value));
   feldFehler(f.name, name ? '' : 'Wie heißt das Abo?');
+  const tage = form.rhythmus === 'tage' ? gueltigeTage(f.tage.value.trim()) : null;
+  const tageFehlen = form.rhythmus === 'tage' && !tage;
+  feldFehler(f.tage, tageFehlen ? 'Bitte eine ganze Zahl von 1 bis 999 eingeben.' : '');
   if (!cent) return f.betrag.focus();
   if (!name) return f.name.focus();
+  if (tageFehlen) return f.tage.focus();
   const neu = {
     id: form.abo?.id ?? crypto.randomUUID(),
-    name, cent, rhythmus: form.rhythmus,
+    name, cent, rhythmus: form.rhythmus, tage,
     abbuchung: f.abbuchung.value || null,
     notiz: f.notiz.value.trim(),
     erstellt: form.abo?.erstellt ?? Date.now(),
@@ -145,7 +155,8 @@ $('abo-loeschen').onclick = () => {
 /** Prüft ein Abo aus einer Sicherungsdatei. */
 export function pruefeAbo(a) {
   const text = (t) => typeof t === 'string' && t.trim();
-  if (!text(a.id) || !text(a.name) || !Number.isSafeInteger(a.cent) || a.cent <= 0 || !['monat', 'jahr'].includes(a.rhythmus)
+  if (!text(a.id) || !text(a.name) || !Number.isSafeInteger(a.cent) || a.cent <= 0 || !['monat', 'jahr', 'tage'].includes(a.rhythmus)
+    || (a.rhythmus === 'tage' && !gueltigeTage(String(a.tage)))
     || (a.abbuchung && !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(a.abbuchung))) throw new Error('Ungültiges Abo');
-  return { id: a.id, name: a.name, cent: a.cent, rhythmus: a.rhythmus, abbuchung: a.abbuchung || null, notiz: String(a.notiz ?? ''), erstellt: Number(a.erstellt) || 0 };
+  return { id: a.id, name: a.name, cent: a.cent, rhythmus: a.rhythmus, tage: a.rhythmus === 'tage' ? Number(a.tage) : null, abbuchung: a.abbuchung || null, notiz: String(a.notiz ?? ''), erstellt: Number(a.erstellt) || 0 };
 }

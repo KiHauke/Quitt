@@ -6,7 +6,7 @@ Zeigt auf einen Blick, wer dir Geld schuldet (Forderungen) und wem du Geld schul
 
 - Summen der offenen Forderungen und Verbindlichkeiten, antippen filtert die Liste
 - Beleg fotografieren oder als Bild oder PDF anhängen. Betrag, Datum und Händler werden ausgefüllt, wenn sie erkannt werden
-- Eigener Tab für monatliche und jährliche Abos mit Kosten pro Monat und Jahr und der nächsten Abbuchung
+- Eigener Tab für Abos (monatlich, jährlich oder alle paar Tage, zum Beispiel alle 28) mit Kosten pro Monat und Jahr und der nächsten Abbuchung
 - Mit „Beglichen“ wandert ein Eintrag ins Archiv, mit „Rückgängig“ kommt er zurück
 - Sicherung als Datei speichern und wieder laden
 - Läuft offline und lässt sich auf den Home-Bildschirm legen

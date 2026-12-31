@@ -149,6 +149,7 @@
       <div class="segment" role="group" aria-label="Wie oft wird abgebucht?">
         <button type="button" data-rhythmus="monat">Monatlich</button>
         <button type="button" data-rhythmus="jahr">Jährlich</button>
+        <button type="button" data-rhythmus="tage">Nach Tagen</button>
       </div>
       <label class="betragfeld minus">
         <span class="nur-vorlesen">Betrag in Euro</span>
@@ -160,6 +161,8 @@
       <div class="felder">
         <label>Abo<input id="a-name" maxlength="60" placeholder="Zum Beispiel Handyvertrag" enterkeyhint="next" aria-describedby="fehler-a-name"></label>
         <p class="fehler" id="fehler-a-name" hidden></p>
+        <label id="zeile-tage" hidden>Alle<span class="mit-einheit"><input id="a-tage" inputmode="numeric" maxlength="3" aria-describedby="fehler-a-tage">Tage</span></label>
+        <p class="fehler" id="fehler-a-tage" hidden></p>
         <label>Abbuchung<input id="a-abbuchung" type="date"></label>
         <label class="hoch">Notiz<textarea id="a-notiz" rows="2" maxlength="1000" placeholder="Optional"></textarea></label>
       </div>
