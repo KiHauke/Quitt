@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Die App darf nur mit sich selbst sprechen. Belege und Beträge verlassen das Gerät nicht. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Quitt – Forderungen und Verbindlichkeiten</title>
+<title>Quitt – Forderungen, Verbindlichkeiten und Abos</title>
 <meta name="description" content="Auf einen Blick sehen, wer dir Geld schuldet und wem du Geld schuldest.">
 <meta name="theme-color" content="#f1f2f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -24,15 +24,18 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.7 4.7L19 7.5"/></symbol>
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 9h8M8 12h8M8 15h5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-schulden" viewBox="0 0 24 24"><path d="M4 8.5h15M15.5 5 19 8.5 15.5 12M20 15.5H5M8.5 12 5 15.5 8.5 19"/></symbol>
+  <symbol id="i-abo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14.3 4.9M4 12a8 8 0 0 1 14.3-4.9M18.5 3v4.3h-4.3M5.5 21v-4.3h4.3"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.2"/></symbol>
 </svg>
 
 <header class="bar">
-  <h1>Quitt</h1>
+  <h1 id="titel">Quitt</h1>
   <button class="rund" id="btn-daten" aria-label="Daten sichern und laden"><svg><use href="#i-more"/></svg></button>
 </header>
 
 <main>
+<div id="seite-schulden">
   <section class="summen" aria-label="Offene Summen">
     <button class="summe" data-filter="forderung" aria-pressed="false">
       <span class="summe-titel">Offene<br>Forderungen</span>
@@ -53,10 +56,32 @@
   </div>
 
   <div id="liste"></div>
+</div>
+
+<div id="seite-abos" hidden>
+  <section class="summen" id="abo-summen" aria-label="Kosten deiner Abos">
+    <div class="summe">
+      <span class="summe-titel">Pro Monat</span>
+      <strong class="summe-betrag minus" id="abo-monat"></strong>
+      <span class="summe-info">im Schnitt</span>
+    </div>
+    <div class="summe">
+      <span class="summe-titel">Pro Jahr</span>
+      <strong class="summe-betrag minus" id="abo-jahr"></strong>
+      <span class="summe-info" id="abo-anzahl"></span>
+    </div>
+  </section>
+  <p class="saldo" id="abo-naechste"></p>
+  <div id="abo-liste"></div>
+</div>
 </main>
 
 <div class="unten">
-  <button class="neu" id="btn-neu"><svg><use href="#i-plus"/></svg>Neuer Eintrag</button>
+  <nav class="tabs" aria-label="Bereiche">
+    <button data-seite="schulden" aria-current="page"><svg><use href="#i-schulden"/></svg>Schulden</button>
+    <button data-seite="abos"><svg><use href="#i-abo"/></svg>Abos</button>
+  </nav>
+  <button class="neu" id="btn-neu" aria-label="Neuer Eintrag"><svg><use href="#i-plus"/></svg></button>
 </div>
 
 <div class="toast" id="toast" role="status" hidden>
@@ -111,6 +136,39 @@
   </form>
 </dialog>
 
+<!-- Abo anlegen und bearbeiten -->
+<dialog class="blatt" id="dlg-abo" aria-labelledby="abo-titel">
+  <div class="schleier"></div>
+  <form class="panel" id="abo-form" novalidate autocomplete="off">
+    <header class="griff">
+      <button type="button" class="text" data-zu>Abbrechen</button>
+      <h2 id="abo-titel">Neues Abo</h2>
+      <button type="submit" class="speichern"><svg><use href="#i-check"/></svg>Speichern</button>
+    </header>
+    <div class="inhalt">
+      <div class="segment" role="group" aria-label="Wie oft wird abgebucht?">
+        <button type="button" data-rhythmus="monat">Monatlich</button>
+        <button type="button" data-rhythmus="jahr">Jährlich</button>
+      </div>
+      <label class="betragfeld minus">
+        <span class="nur-vorlesen">Betrag in Euro</span>
+        <span aria-hidden="true">−</span>
+        <input id="a-betrag" inputmode="decimal" placeholder="0,00" maxlength="12" aria-describedby="fehler-a-betrag">
+        <span aria-hidden="true">€</span>
+      </label>
+      <p class="fehler mittig" id="fehler-a-betrag" hidden></p>
+      <div class="felder">
+        <label>Abo<input id="a-name" maxlength="60" placeholder="Zum Beispiel Handyvertrag" enterkeyhint="next" aria-describedby="fehler-a-name"></label>
+        <p class="fehler" id="fehler-a-name" hidden></p>
+        <label>Abbuchung<input id="a-abbuchung" type="date"></label>
+        <label class="hoch">Notiz<textarea id="a-notiz" rows="2" maxlength="1000" placeholder="Optional"></textarea></label>
+      </div>
+      <p class="klein">Bei Abbuchung reicht ein beliebiger Termin, den du kennst. Die nächsten rechnet Quitt aus. Du kannst das Feld auch leer lassen.</p>
+      <button type="button" class="gross leise" id="abo-loeschen">Abo löschen</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Details -->
 <dialog class="blatt" id="dlg-detail" aria-labelledby="d-gegenstand">
   <div class="schleier"></div>
@@ -139,7 +197,7 @@
   <div class="panel">
     <header class="griff"><button class="text" data-zu>Schließen</button><h2 id="daten-titel">Deine Daten</h2><span></span></header>
     <div class="inhalt">
-      <p>Einträge und Belege liegen nur in diesem Browser auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Speichere deshalb ab und zu eine Sicherung.</p>
+      <p>Einträge, Belege und Abos liegen nur in diesem Browser auf diesem Gerät. Wenn du die Browserdaten löschst, sind sie weg. Speichere deshalb ab und zu eine Sicherung.</p>
       <button class="gross" id="btn-export">Sicherung speichern</button>
       <button class="gross leise neutral" id="btn-import">Sicherung laden</button>
       <p class="klein">Beim Laden kommen die Einträge aus der Datei dazu. Gleiche Einträge werden mit dem Stand aus der Datei überschrieben.</p>

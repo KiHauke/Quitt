@@ -4,10 +4,11 @@
 const PREFIX = 'quitt-';
 const CACHE = PREFIX + 'v1';
 const HUELLE = ['./', 'app.css', 'manifest.webmanifest', 'icons/icon-192.png',
-  'js/app.js', 'js/db.js', 'js/format.js', 'js/blatt.js', 'js/beleg.js', 'js/parser.js'];
+  'js/app.js', 'js/db.js', 'js/format.js', 'js/blatt.js', 'js/beleg.js', 'js/parser.js',
+  'js/ui.js', 'js/abos.js', 'js/termin.js'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(HUELLE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(HUELLE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -31,7 +32,8 @@ async function cacheZuerst(req) {
 async function netzZuerst(req) {
   const cache = await caches.open(CACHE);
   try {
-    return await laden(req, cache);
+    // no-cache: beim Server nachfragen, damit nie alte und neue Dateien gemischt laufen
+    return await laden(req, cache, { cache: 'no-cache' });
   } catch (err) {
     const treffer = await cache.match(req, { ignoreSearch: true })
       || (req.mode === 'navigate' && await cache.match('./'));
@@ -39,8 +41,8 @@ async function netzZuerst(req) {
     throw err;
   }
 }
-async function laden(req, cache) {
-  const antwort = await fetch(req);
+async function laden(req, cache, optionen) {
+  const antwort = await fetch(req, optionen);
   if (antwort.status === 200) await cache.put(req, antwort.clone());
   return antwort;
 }

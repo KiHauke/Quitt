@@ -6,6 +6,7 @@ Zeigt auf einen Blick, wer dir Geld schuldet (Forderungen) und wem du Geld schul
 
 - Summen der offenen Forderungen und Verbindlichkeiten, antippen filtert die Liste
 - Beleg fotografieren oder als Bild oder PDF anhängen. Betrag, Datum und Händler werden ausgefüllt, wenn sie erkannt werden
+- Eigener Tab für monatliche und jährliche Abos mit Kosten pro Monat und Jahr und der nächsten Abbuchung
 - Mit „Beglichen“ wandert ein Eintrag ins Archiv, mit „Rückgängig“ kommt er zurück
 - Sicherung als Datei speichern und wieder laden
 - Läuft offline und lässt sich auf den Home-Bildschirm legen
@@ -41,6 +42,9 @@ Dann `http://localhost:8000` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/beleg.js` | Foto und PDF einlesen, Texterkennung |
 | `js/parser.js` | Betrag, Datum und Händler im Text finden |
 | `js/blatt.js` | Blatt von unten mit Federbewegung |
+| `js/abos.js` | Seite mit den Abos |
+| `js/termin.js` | Nächste Abbuchung und Kosten berechnen |
+| `js/ui.js` | Gemeinsame Helfer für die Oberfläche |
 | `js/db.js` | Speicher |
 | `sw.js` | Offline-Betrieb |
 

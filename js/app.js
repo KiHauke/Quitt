@@ -1,35 +1,17 @@
 import * as db from './db.js';
 import { Blatt } from './blatt.js';
+import { $, ruhig, el, symbol, versuche, toast, toastWeg, betragBreite, richteBetragEin, betragFehler, feldFehler } from './ui.js';
+import { ladeAbos, neuesAbo, pruefeAbo } from './abos.js';
 import { ladeDatei, erkenne, pdfSeiten } from './beleg.js';
 import {
   geld, geldMitZeichen, vorzeichen, datumLang, datumKurz, datumMonat, heute,
   centAusText, centAlsEingabe,
 } from './format.js';
 
-const $ = (id) => document.getElementById(id);
-const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-
 let eintraege = [];
 let ansicht = 'offen';   // 'offen' | 'archiv'
 let filter = null;       // null | 'forderung' | 'verbindlichkeit'
 
-/** Kleines Hilfsmittel für DOM-Elemente. Text landet immer als Text, nie als HTML. */
-function el(tag, eigenschaften = {}, ...kinder) {
-  const { klasse, ...rest } = eigenschaften;
-  const e = Object.assign(document.createElement(tag), rest);
-  if (klasse) e.className = klasse;
-  e.append(...kinder.filter((k) => k != null));
-  return e;
-}
-function symbol(name) {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS(NS, 'use');
-  use.setAttribute('href', `#i-${name}`);
-  svg.append(use);
-  return svg;
-}
 const anzahl = (n) => (n === 1 ? '1 Eintrag' : `${n} Einträge`);
 const finde = (id) => eintraege.find((e) => e.id === id);
 
@@ -99,7 +81,7 @@ function leer(archiv) {
     ? ['Das Archiv ist leer', 'Beglichene Einträge findest du hier wieder.']
     : filter ? ['Nichts offen', filter === 'forderung' ? 'Niemand schuldet dir gerade Geld.' : 'Du schuldest gerade niemandem Geld.']
       : eintraege.length ? ['Du bist quitt', 'Alle Einträge sind beglichen.']
-        : ['Noch keine Einträge', 'Tippe auf „Neuer Eintrag“ und scanne einen Beleg oder trag den Betrag von Hand ein.'];
+        : ['Noch keine Einträge', 'Tippe unten auf das Plus und scanne einen Beleg oder trag den Betrag von Hand ein.'];
   return el('div', { klasse: 'leer' }, el('b', { textContent: titel }), text);
 }
 
@@ -126,15 +108,6 @@ async function sichere(eintrag, beleg) {
   zeichneBewegt();
 }
 
-/** Führt eine Änderung aus und sagt es, falls der Speicher sie ablehnt. */
-async function versuche(arbeit) {
-  try { await arbeit(); return true; } catch (err) {
-    console.error(err);
-    toast(err?.name === 'QuotaExceededError' ? 'Der Speicher ist voll. Es wurde nichts geändert.' : 'Speichern hat nicht geklappt. Es wurde nichts geändert.');
-    return false;
-  }
-}
-
 async function begleiche(id) {
   const e = finde(id);
   if (!e || e.beglichen) return;
@@ -159,19 +132,6 @@ async function loesche(id) {
     toast(`„${e.gegenstand}“ ist gelöscht`, 'Rückgängig', () => versuche(() => sichere(e, beleg)));
   });
 }
-
-let toastUhr;
-function toast(text, aktion, tun) {
-  clearTimeout(toastUhr);
-  $('toast-text').textContent = text;
-  $('toast-aktion').hidden = !aktion;
-  $('toast-aktion').textContent = aktion ?? '';
-  $('toast-aktion').onclick = () => { toastWeg(); tun(); };
-  $('toast').hidden = false;
-  $('toast').animate({ opacity: [0, 1], ...(ruhig.matches ? {} : { transform: ['translateY(16px)', 'none'] }) }, { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
-  toastUhr = setTimeout(toastWeg, 7000);
-}
-function toastWeg() { clearTimeout(toastUhr); $('toast').hidden = true; }
 
 /* ---------- Details ---------- */
 
@@ -242,6 +202,7 @@ $('dlg-beleg').addEventListener('close', () => { betrachterUrls.forEach((u) => U
 const f = { betrag: $('f-betrag'), gegenstand: $('f-gegenstand'), name: $('f-name'), datum: $('f-datum'), notiz: $('f-notiz') };
 // eintrag: bestehender Eintrag oder null · beleg: undefined = unverändert, null = entfernt, Objekt = neu
 let form = {};
+const fehler = (name, text) => feldFehler(f[name], text);
 let lauf = 0; // zählt Scans, damit ein abgebrochener nichts mehr ausfüllt
 let vorschauUrl;
 
@@ -265,7 +226,7 @@ async function oeffneForm(e = null) {
   f.notiz.value = e?.notiz ?? '';
   form.richtungVonHand = Boolean(e);
   setzeRichtung(e?.richtung ?? (filter || 'forderung'));
-  betragBreite();
+  betragBreite(f.betrag);
   ['betrag', 'gegenstand', 'name'].forEach((n) => fehler(n, ''));
   document.querySelectorAll('.erkannt').forEach((l) => l.classList.remove('erkannt'));
   zeigeVorschau(null);
@@ -284,14 +245,6 @@ function setzeRichtung(r) {
   document.querySelector('.betragfeld').classList.toggle('plus', r === 'forderung');
   document.querySelector('.betragfeld').classList.toggle('minus', r !== 'forderung');
 }
-const betragBreite = () => { f.betrag.style.width = `${[...(f.betrag.value || '0,00')].reduce((b, z) => b + (/\d/.test(z) ? 1 : 0.5), 0.1)}ch`; };
-
-function fehler(name, text) {
-  $(`fehler-${name}`).textContent = text;
-  $(`fehler-${name}`).hidden = !text;
-  f[name].setAttribute('aria-invalid', Boolean(text));
-}
-
 document.querySelectorAll('[data-richtung]').forEach((b) => {
   b.onclick = () => { form.richtungVonHand = form.geaendert = true; setzeRichtung(b.dataset.richtung); };
 });
@@ -300,14 +253,10 @@ for (const [name, feld] of Object.entries(f)) {
     form.geaendert = true;
     if (feld.value) form.vonHand.add(name); else form.vonHand.delete(name);
     feld.closest('label').classList.remove('erkannt');
-    if ($(`fehler-${name}`)) fehler(name, '');
-    if (name === 'betrag') betragBreite();
+    if (feld.hasAttribute('aria-describedby')) fehler(name, '');
   });
 }
-f.betrag.addEventListener('blur', () => {
-  const cent = centAusText(f.betrag.value);
-  if (cent) { f.betrag.value = centAlsEingabe(cent); betragBreite(); }
-});
+richteBetragEin(f.betrag);
 
 $('form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
@@ -315,7 +264,7 @@ $('form').addEventListener('submit', async (ev) => {
   const cent = centAusText(f.betrag.value);
   const gegenstand = f.gegenstand.value.trim();
   const name = f.name.value.trim();
-  fehler('betrag', cent ? '' : f.betrag.value.trim() ? 'Bitte einen Betrag wie 12,50 eingeben.' : 'Der Betrag fehlt noch.');
+  fehler('betrag', cent ? '' : betragFehler(f.betrag.value));
   fehler('gegenstand', gegenstand ? '' : 'Wofür ist das Geld?');
   fehler('name', name ? '' : form.richtung === 'forderung' ? 'Wer schuldet dir das Geld?' : 'Wem schuldest du das Geld?');
   const erstes = !cent ? f.betrag : !gegenstand ? f.gegenstand : !name ? f.name : null;
@@ -407,14 +356,14 @@ function fuelleAus(erkannt) {
     if (!wert || form.vonHand.has(name)) return;
     f[name].value = wert;
     f[name].closest('label').classList.toggle('erkannt', name !== 'betrag' && name !== 'datum');
-    if ($(`fehler-${name}`)) fehler(name, '');
+    if (f[name].hasAttribute('aria-describedby')) fehler(name, '');
     gefunden.push(titel);
   };
   setze('betrag', erkannt.cent && centAlsEingabe(erkannt.cent), 'Betrag');
   setze('gegenstand', erkannt.gegenstand, 'Gegenstand');
   setze('name', erkannt.name, 'Name');
   setze('datum', erkannt.datum, 'Datum');
-  betragBreite();
+  betragBreite(f.betrag);
   if (erkannt.richtung && !form.richtungVonHand) setzeRichtung(erkannt.richtung);
   return gefunden;
 }
@@ -440,7 +389,7 @@ $('btn-export').onclick = async () => {
   try {
     const belege = [];
     for (const b of await db.alleBelege()) belege.push({ ...b, datei: await alsText(b.datei), bild: await alsText(b.bild) });
-    const inhalt = JSON.stringify({ app: 'quitt', version: 1, eintraege: await db.alleEintraege(), belege });
+    const inhalt = JSON.stringify({ app: 'quitt', version: 2, eintraege: await db.alleEintraege(), belege, abos: await db.alleAbos() });
     const datei = new File([inhalt], `quitt-sicherung-${heute()}.json`, { type: 'application/json' });
     // Auf dem Handy über das Teilen-Menü, dort lässt sich die Datei z. B. in iCloud ablegen.
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [datei] })) {
@@ -459,16 +408,16 @@ $('f-import').onchange = async () => {
   datenFehler('');
   try {
     const s = JSON.parse(await datei.text());
-    if (s.app !== 'quitt' || s.version !== 1) throw new Error('Keine Quitt-Sicherung');
+    if (s.app !== 'quitt' || ![1, 2].includes(s.version)) throw new Error('Keine Quitt-Sicherung');
     const belege = s.belege.map((b) => ({ id: String(b.id), name: String(b.name), typ: b.typ === 'application/pdf' ? b.typ : 'image/jpeg', datei: alsBlob(b.datei), bild: alsBlob(b.bild) }));
     const mitBeleg = new Set(belege.map((b) => b.id));
     const geprueft = s.eintraege.map((e) => pruefe(e, mitBeleg));
     const ids = new Set(geprueft.map((e) => e.id));
-    await db.uebernimm(geprueft, belege.filter((b) => ids.has(b.id)));
-    eintraege = await db.alleEintraege();
-    zeichne();
+    const abos = (s.abos ?? []).map(pruefeAbo); // Sicherungen der Version 1 haben noch keine
+    await db.uebernimm(geprueft, belege.filter((b) => ids.has(b.id)), abos);
+    await lade();
     daten.schliesse();
-    toast(`${anzahl(geprueft.length)} geladen`);
+    toast(`${anzahl(geprueft.length)}${abos.length ? ` und ${abos.length === 1 ? '1 Abo' : `${abos.length} Abos`}` : ''} geladen`);
   } catch (err) {
     console.error(err);
     datenFehler(err?.name === 'QuotaExceededError' ? 'Der Speicher ist voll. Es wurde nichts geladen.' : 'Diese Datei ist keine gültige Quitt-Sicherung. Es wurde nichts geladen.');
@@ -487,16 +436,36 @@ function pruefe(e, mitBeleg) {
 
 /* ---------- Start ---------- */
 
-$('btn-neu').onclick = () => oeffneForm();
+// Tableiste: jede Seite merkt sich, wie weit gescrollt war.
+let seite = 'schulden';
+const gescrollt = {};
+function zeigeSeite(neu) {
+  if (neu === seite) return window.scrollTo({ top: 0, behavior: ruhig.matches ? 'auto' : 'smooth' });
+  gescrollt[seite] = window.scrollY;
+  seite = neu;
+  document.querySelectorAll('[data-seite]').forEach((b) => {
+    if (b.dataset.seite === seite) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  $('seite-schulden').hidden = seite !== 'schulden';
+  $('seite-abos').hidden = seite !== 'abos';
+  $('titel').textContent = seite === 'abos' ? 'Abos' : 'Quitt';
+  $('btn-neu').setAttribute('aria-label', seite === 'abos' ? 'Neues Abo' : 'Neuer Eintrag');
+  toastWeg();
+  window.scrollTo(0, gescrollt[seite] ?? 0);
+  $(`seite-${seite}`).animate({ opacity: [0, 1] }, 160);
+}
+document.querySelectorAll('[data-seite]').forEach((b) => { b.onclick = () => zeigeSeite(b.dataset.seite); });
+$('btn-neu').onclick = () => (seite === 'abos' ? neuesAbo() : oeffneForm());
 document.querySelectorAll('[data-ansicht]').forEach((b) => { b.onclick = () => { ansicht = b.dataset.ansicht; zeichne(); }; });
 document.querySelectorAll('[data-filter]').forEach((b) => { b.onclick = () => { filter = filter === b.dataset.filter ? null : b.dataset.filter; zeichneBewegt(); }; });
 
 async function lade() {
-  try { eintraege = await db.alleEintraege(); zeichne(); } catch (err) {
+  try { eintraege = await db.alleEintraege(); zeichne(); await ladeAbos(); } catch (err) {
     console.error(err);
     $('liste').replaceChildren(el('div', { klasse: 'leer' }, el('b', { textContent: 'Kein Zugriff auf den Speicher' }), 'Der Browser blockiert das Speichern, zum Beispiel im privaten Modus. Bitte in einem normalen Fenster öffnen.'));
   }
 }
+db.beiBlockade(() => toast('Quitt wurde aktualisiert. Bitte schließe andere Fenster mit der App.'));
 lade();
 // Falls die App in einem zweiten Fenster geändert wurde
 document.addEventListener('visibilitychange', () => { if (!document.hidden) lade(); });
